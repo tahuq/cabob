@@ -1,109 +1,95 @@
 # cabob
 
-Use cabob when you want ksuid time on UUIDs and IDs to fail loudly in CI instead of quietly in production.
+cabob handles decimal sep for locale identifiers with no configuration and no third-party packages.
 
-Ksuid time checks for UUIDs and IDs (typescript, single file, no dependencies)
+cabob - decimal sep for locale identifiers, in Python
 
+## More docs
 
-## Documentation
+- [Usage](./USAGE.md)
+- [Design](./DESIGN.md)
 
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about ksuid time
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/tahuq/cabob/releases) and [wiki](https://github.com/tahuq/cabob/wiki)
-
-## The problem
-
-Edge cases drive this project. Example one: the nil UUID (all zeros) often slips through validation. Example two: some systems store UUIDs with braces or without hyphens.
-
-## Setup
+## Getting it
 
 ```sh
-npm install github:tahuq/cabob
+pip install git+https://github.com/tahuq/cabob
 ```
 
-Zero dependencies; requires Node 20 or newer.
+Single file, standard library only. Works on Python 3.10 or newer.
 
-## Quick start
+## Running it
 
 ```sh
-npx cabob sample.uuid
+python -m cabob sample.locale
 ```
 
 From code:
 
-```ts
-import { run } from "./index";
+```python
+from main import run
 
-process.exitCode = run(["--stop", "sample.uuid"]);
+code = run(["--format ndjson", "sample.locale"])
+raise SystemExit(code)
 ```
 
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
+Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
-## Command-line options
+## Flags
 
 | Option | Effect |
 |---|---|
-| `--stop` | halt after the first failing check |
-| `--json` | emit a JSON array of findings |
-| `--from-stdin` | take input on standard input |
+| `--limit N` | inspect at most N locales |
+| `--silent` | suppress output; rely on the exit code |
+| `--write` | save a repaired copy as <input>.fixed |
 
-## Checks
+## Motivation
 
-- UUID version 7 is time-ordered, version 4 is random.
-- Byte order of UUIDs differs in some Microsoft formats.
-- Uppercase and lowercase hex forms denote the same UUID.
-- ULIDs use Crockford base32 and sort lexically by time.
+Background. Sorting order depends on locale, not on code point order. On top of that, script subtags like zh-Hant matter more than region for Chinese.
 
-## Common questions
+## What it catches
 
-**Large inputs?**
-It reads identifiers incrementally, so memory use stays low.
+- BCP 47 tags use hyphens while POSIX locales use underscores.
+- Number formatting swaps comma and period between locales.
+- Plural rules vary: some languages have six plural forms.
 
-**Does it touch the original UUIDs and IDs?**
-Never. Fixes, if requested, go to a new file.
+## Questions
 
-**Same input, same output?**
-Yes, byte for byte.
+**Will it modify my locale identifiers?**
+No. `--write` creates a separate file and leaves the original alone.
 
-**Why not a full framework?**
-This is meant to be dropped into a script without adding a dependency tree.
+**How big can inputs be?**
+Inputs are processed locale by locale, so size is bounded by disk, not memory.
+
+**Why one file?**
+So it can be vendored into a repo and reviewed in a few minutes.
 
 
-## Not supported
+## Helping out
 
-Pathological inputs may be slow; correctness wins.
+Bug reports with a tiny reproducing locale get fixed first.
 
-## Reporting issues
+## Notes on locale identifiers
 
-Open an issue with the smallest identifier that shows the problem.
+Sorting order depends on locale, not on code point order. Script subtags like zh-Hant matter more than region for Chinese. BCP 47 tags use hyphens while POSIX locales use underscores. Number formatting swaps comma and period between locales. Plural rules vary: some languages have six plural forms. Fallback chains decide what a user sees when a translation is missing.
 
-## Reference
-
-The nil UUID (all zeros) often slips through validation. Some systems store UUIDs with braces or without hyphens. UUID version 7 is time-ordered, version 4 is random. Byte order of UUIDs differs in some Microsoft formats. Uppercase and lowercase hex forms denote the same UUID. ULIDs use Crockford base32 and sort lexically by time.
-
-## Example run
+## Sample output
 
 ```
-[WARN] cabob identifier=1 the nil UUID (all zeros) often slips through validation
-[WARN] cabob identifier=2 some systems store UUIDs with braces or without hyphens
-[OK] cabob identifier=3 UUID version 7 is time-ordered, version 4 is random
-[OK] cabob identifier=4 byte order of UUIDs differs in some Microsoft formats
-[FIXABLE] cabob identifier=5 uppercase and lowercase hex forms denote the same UUID
-[FIXABLE] cabob identifier=6 ULIDs use Crockford base32 and sort lexically by time
-[FIXABLE] cabob identifier=7 the nil UUID (all zeros) often slips through validation
+cabob [repair] locale #1: sorting order depends on locale, not on code point order
+cabob [repair] locale #2: script subtags like zh-Hant matter more than region for Chin
+cabob [repair] locale #3: BCP 47 tags use hyphens while POSIX locales use underscores
+cabob [pass] locale #4: number formatting swaps comma and period between locales
+cabob [note] locale #5: plural rules vary: some languages have six plural forms
 ```
 
-## How it is tested
+## Tests
 
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
+Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
 
-## Principles
+## Choices made
 
-Everything is a command-line option. Fails closed; options open it up. Unclear input is flagged rather than interpreted.
+Ambiguity is reported, never guessed. Output is ordered and reproducible. Findings go to stdout, diagnostics to stderr.
 
-## Releases
+## History
 
-- 0.1.0 published as a GitHub release.
+- main: work in progress.
